@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>طلب التموينات عبر واتساب</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --whatsapp: #25d366;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+
+    body {
+      margin: 0;
+      padding: 0 0 95px 0;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      background: var(--card);
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      margin: 0 0 10px 0;
+      font-size: 18px;
+      color: var(--primary);
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .categories {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 16px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 86px;
+      z-index: 19;
+    }
+
+    .cat-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+
+    .cat-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .container {
+      padding: 14px 16px;
+      max-width: 900px;
+      margin: auto;
+    }
+
+    .section-title {
+      margin: 18px 0 10px 0;
+      font-size: 16px;
+      border-right: 4px solid var(--primary);
+      padding-right: 8px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px;
+    }
+
+    .product-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .product-name {
+      font-size: 14px;
+      font-weight: bold;
+      line-height: 1.4;
+    }
+
+    .product-price {
+      color: var(--primary);
+      font-weight: bold;
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .qty-btn {
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .qty-btn.minus {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    .qty-val {
+      font-weight: bold;
+      min-width: 20px;
+      text-align: center;
+    }
+
+    .cart-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 30;
+    }
+
+    .send-btn {
+      background: var(--whatsapp);
+      color: #0b1f14;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .note-box {
+      padding: 0 16px;
+      max-width: 900px;
+      margin: 12px auto 0;
+    }
+
+    .note-box input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>تموينات الطلب السريع</h1>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="ابحث عن صنف... (مثال: حليب، ماء، صابون)" oninput="renderCatalog()" />
+    </div>
+  </header>
+
+  <div class="categories" id="categoriesBar"></div>
+
+  <div class="note-box">
+    <input type="text" id="customerNote" placeholder="ملاحظة أو موقع التوصيل (اختياري - مثال: حي كذا، عمارة رقم...)" />
+  </div>
+
+  <div class="container" id="catalogContainer"></div>
+
+  <div class="cart-bar">
+    <div>
+      <div>الأصناف: <strong id="totalItems">0</strong></div>
+      <div>الإجمالي: <strong id="totalPrice">0.00</strong> ر.س</div>
+    </div>
+    <button class="send-btn" onclick="sendOrderWhatsApp()">إرسال الطلب واتساب</button>
+  </div>
+
+  <script>
+    // 1. غيّر الرقم إلى رقم الواتساب بصيغة دولية بدون أصفار بادئة أو علامة +
+    const WHATSAPP_NUMBER = "966500000000";
+
+    // 2. قائمة الأصناف مقسمة حسب الأقسام
+    const PRODUCTS = [
+      { id: 1, category: "الألبان والمشروبات", name: "حليب طازج كامل الدسم 1 لتر", price: 6.5 },
+      { id: 2, category: "الألبان والمشروبات", name: "لبن زبادي 170 جم", price: 2.0 },
+      { id: 3, category: "الألبان والمشروبات", name: "كرتون ماء 24 حبة × 330 مل", price: 14.0 },
+      { id: 4, category: "الألبان والمشروبات", name: "عصير برتقال 1 لتر", price: 5.5 },
+
+      { id: 5, category: "المواد الغذائية", name: "أرز بسمتي 5 كجم", price: 38.0 },
+      { id: 6, category: "المواد الغذائية", name: "زيت نباتي 1.5 لتر", price: 18.0 },
+      { id: 7, category: "المواد الغذائية", name: "سكر ناعم 2 كجم", price: 9.0 },
+      { id: 8, category: "المواد الغذائية", name: "مكرونة 400 جم", price: 3.5 },
+
+      { id: 9, category: "السناكات والمخبوزات", name: "خبز بر شرائح", price: 4.5 },
+      { id: 10, category: "السناكات والمخبوزات", name: "شيبس عائلي", price: 5.0 },
+      { id: 11, category: "السناكات والمخبوزات", name: "بسكويت شاي", price: 2.5 },
+
+      { id: 12, category: "المنظفات والعناية", name: "صابون صحون سائل 1 لتر", price: 11.0 },
+      { id: 13, category: "المنظفات والعناية", name: "مناديل ورقية (شدة)", price: 16.0 },
+      { id: 14, category: "المنظفات والعناية", name: "شامبو استحمام", price: 19.5 }
+    ];
+
+    let selectedCategory = "الكل";
+    let cart = {}; // { [productId]: qty }
+
+    function initCategories() {
+      const bar = document.getElementById("categoriesBar");
+      const cats = ["الكل", ...new Set(PRODUCTS.map(p => p.category))];
+      bar.innerHTML = "";
+
+      cats.forEach(cat => {
+        const btn = document.createElement("button");
+        btn.className = "cat-btn" + (cat === selectedCategory ? " active" : "");
+        btn.textContent = cat;
+        btn.onclick = () => {
+          selectedCategory = cat;
+          initCategories();
+          renderCatalog();
+        };
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderCatalog() {
+      const container = document.getElementById("catalogContainer");
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      container.innerHTML = "";
+
+      const filtered = PRODUCTS.filter(p => {
+        const matchCat = selectedCategory === "الكل" || p.category === selectedCategory;
+        const matchSearch = !query || p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query);
+        return matchCat && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = "<p>لا توجد أصناف مطابقة للبحث.</p>";
+        return;
+      }
+
+      const grouped = filtered.reduce((acc, item) => {
+        if (!acc[item.category]) acc[item.category] = [];
+        acc[item.category].push(item);
+        return acc;
+      }, {});
+
+      Object.keys(grouped).forEach(catName => {
+        const title = document.createElement("h2");
+        title.className = "section-title";
+        title.textContent = catName;
+        container.appendChild(title);
+
+        const grid = document.createElement("div");
+        grid.className = "grid";
+
+        grouped[catName].forEach(item => {
+          const qty = cart[item.id] || 0;
+          const card = document.createElement("div");
+          card.className = "product-card";
+          card.innerHTML = `
+            <div>
+              <div class="product-name">${item.name}</div>
+              <div class="product-price">${item.price.toFixed(2)} ر.س</div>
+            </div>
+            <div class="controls">
+              <button class="qty-btn minus" onclick="changeQty(${item.id}, -1)">-</button>
+              <span class="qty-val">${qty}</span>
+              <button class="qty-btn" onclick="changeQty(${item.id}, 1)">+</button>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+
+        container.appendChild(grid);
+      });
+    }
+
+    function changeQty(id, delta) {
+      const next = (cart[id] || 0) + delta;
+      if (next <= 0) {
+        delete cart[id];
+      } else {
+        cart[id] = next;
+      }
+      renderCatalog();
+      updateCartBar();
+    }
+
+    function updateCartBar() {
+      let itemsCount = 0;
+      let total = 0;
+
+      for (const [id, qty] of Object.entries(cart)) {
+        const prod = PRODUCTS.find(p => p.id === Number(id));
+        if (prod) {
+          itemsCount += qty;
+          total += prod.price * qty;
+        }
+      }
+
+      document.getElementById("totalItems").textContent = itemsCount;
+      document.getElementById("totalPrice").textContent = total.toFixed(2);
+    }
+
+    function sendOrderWhatsApp() {
+      const entries = Object.entries(cart);
+      if (entries.length === 0) {
+        alert("اختر صنفاً واحداً على الأقل قبل إرسال الطلب.");
+        return;
+      }
+
+      let lines = ["*طلب جديد*", "━━━━━━━━━━━━━━"];
+      let total = 0;
+
+      entries.forEach(([id, qty]) => {
+        const prod = PRODUCTS.find(p => p.id === Number(id));
+        if (!prod) return;
+        const lineTotal = prod.price * qty;
+        total += lineTotal;
+        lines.push(`• ${prod.name} × ${qty} = ${lineTotal.toFixed(2)} ر.س`);
+      });
+
+      lines.push("━━━━━━━━━━━━━━");
+      lines.push(`*الإجمالي: ${total.toFixed(2)} ر.س*`);
+
+      const note = document.getElementById("customerNote").value.trim();
+      if (note) {
+        lines.push(`*ملاحظات/العنوان:* ${note}`);
+      }
+
+      const text = encodeURIComponent(lines.join("\n"));
+      const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${text}`;
+      window.open(url, "_blank");
+    }
+
+    initCategories();
+    renderCatalog();
+    updateCartBar();
+  </script>
+</body>
+</html>
